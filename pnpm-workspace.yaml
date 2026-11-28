@@ -1,0 +1,26 @@
+pmOnFail: ignore
+
+minimumReleaseAgeExclude:
+  - '@next/*'
+  - next
+  - '@aws-sdk/checksums@3.1002.7'
+  - '@aws-sdk/client-s3@3.1177.0'
+  - '@aws-sdk/core@3.981.2'
+  - '@aws-sdk/credential-provider-env@3.972.86'
+  - '@aws-sdk/credential-provider-http@3.972.88'
+  - '@aws-sdk/credential-provider-ini@3.973.32'
+  - '@aws-sdk/credential-provider-login@3.972.94'
+  - '@aws-sdk/credential-provider-node@3.972.99'
+  - '@aws-sdk/credential-provider-process@3.972.86'
+  - '@aws-sdk/credential-provider-sso@3.973.30'
+  - '@aws-sdk/credential-provider-web-identity@3.972.92'
+  - '@aws-sdk/middleware-sdk-s3@3.972.92'
+  - '@aws-sdk/nested-clients@3.998.5'
+  - '@aws-sdk/s3-request-presigner@3.1177.0'
+  - '@aws-sdk/token-providers@3.1177.0'
+
+# pnpm only runs install scripts for packages listed here. protobufjs (used by @google/genai)
+# has a postinstall that only prints a version notice, so it is skipped. Without an entry for
+# it, `pnpm install` fails on Vercel with ERR_PNPM_IGNORED_BUILDS.
+allowBuilds:
+  protobufjs: false
