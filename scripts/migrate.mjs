@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises'
+import { readFile, readdir } from 'node:fs/promises'
 import nextEnv from '@next/env'
 import { Pool } from 'pg'
 
@@ -26,8 +26,13 @@ if (!connectionString) {
 
 const pool = new Pool({ connectionString, max: 1 })
 try {
-  const migration = await readFile(new URL('../lib/db/migrations/0001_initial.sql', import.meta.url), 'utf8')
-  await pool.query(migration)
+  const migrationsUrl = new URL('../lib/db/migrations/', import.meta.url)
+  const migrationFiles = (await readdir(migrationsUrl)).filter((file) => /^\d+_.+\.sql$/.test(file)).sort()
+  for (const file of migrationFiles) {
+    const migration = await readFile(new URL(file, migrationsUrl), 'utf8')
+    await pool.query(migration)
+    console.log(`Applied ${file}.`)
+  }
   console.log('The Visionary Voice database schema is ready.')
 } catch (error) {
   console.error('Database migration failed:', error instanceof Error ? error.message : error)

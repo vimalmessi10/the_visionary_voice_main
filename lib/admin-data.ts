@@ -1,6 +1,6 @@
 import { and, count, desc, eq, gte, sql } from 'drizzle-orm'
 import { db } from '@/lib/db'
-import { analyticsEvents, blogPosts, cmsPages, crmContacts, magazineIssues, newsletterSends, newsletterSubscribers } from '@/lib/db/schema'
+import { analyticsEvents, blogPosts, cmsPages, crmContacts, guestArticles, magazineIssues, newsletterSends, newsletterSubscribers } from '@/lib/db/schema'
 import { newsletterConfig } from '@/lib/newsletter'
 import { plainText } from '@/components/blog/blog-content'
 import { blogCoverUrl } from '@/lib/blog'
@@ -8,10 +8,15 @@ import { defaultPageCopy } from '@/lib/public-content'
 
 export async function getAdminDashboardData(userId: string) {
   const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)
-  const [contacts, issues, posts, subscribers, sends, savedPages, totals, topSources, topPages, devices, recentEvents] = await Promise.all([
+  const [contacts, issues, posts, guestRows, subscribers, sends, savedPages, totals, topSources, topPages, devices, recentEvents] = await Promise.all([
     db.select().from(crmContacts).where(eq(crmContacts.userId, userId)).orderBy(desc(crmContacts.createdAt)),
     db.select().from(magazineIssues).where(eq(magazineIssues.userId, userId)).orderBy(desc(magazineIssues.createdAt)).limit(100),
     db.select().from(blogPosts).where(eq(blogPosts.userId, userId)).orderBy(desc(blogPosts.updatedAt)).limit(200),
+    db.select().from(guestArticles).where(eq(guestArticles.userId, userId)).orderBy(desc(guestArticles.updatedAt)).limit(200)
+      .catch((error) => {
+        console.warn('[guest articles] Unable to load guest articles; check that migration 0002_guest_articles.sql has been applied.', error instanceof Error ? error.message : error)
+        return []
+      }),
     db.select().from(newsletterSubscribers).where(eq(newsletterSubscribers.userId, userId)).orderBy(desc(newsletterSubscribers.createdAt)).limit(2000),
     db.select().from(newsletterSends).where(eq(newsletterSends.userId, userId)).orderBy(desc(newsletterSends.sentAt)).limit(200),
     db.select().from(cmsPages).where(eq(cmsPages.userId, userId)).orderBy(desc(cmsPages.updatedAt)),
@@ -60,6 +65,17 @@ export async function getAdminDashboardData(userId: string) {
       publishedAt: post.publishedAt?.toISOString() ?? null,
       updatedAt: post.updatedAt.toISOString(),
       words: plainText(post.content).split(' ').filter(Boolean).length,
+    })),
+    guestArticles: guestRows.map((article) => ({
+      id: article.id,
+      title: article.title,
+      slug: article.slug,
+      excerpt: article.excerpt,
+      author: article.author,
+      category: article.category,
+      published: article.published,
+      publishedAt: article.publishedAt?.toISOString() ?? null,
+      updatedAt: article.updatedAt.toISOString(),
     })),
     newsletter: {
       ready: newsletterConfig().ready,

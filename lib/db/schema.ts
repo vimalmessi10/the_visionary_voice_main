@@ -106,6 +106,22 @@ export const blogPosts = pgTable('blog_posts', {
   updatedAt: timestamp('updatedAt', { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [unique().on(table.userId, table.slug)])
 
+/** Guest contributions are published separately from the editorial blog. */
+export const guestArticles = pgTable('guest_articles', {
+  id: text('id').primaryKey().$defaultFn(() => crypto.randomUUID()),
+  userId: text('userId').notNull(),
+  title: text('title').notNull(),
+  slug: text('slug').notNull(),
+  excerpt: text('excerpt').notNull().default(''),
+  content: text('content').notNull().default(''),
+  author: text('author').notNull().default(''),
+  category: text('category').notNull().default(''),
+  published: boolean('published').notNull().default(false),
+  publishedAt: timestamp('publishedAt', { withTimezone: true }),
+  createdAt: timestamp('createdAt', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updatedAt', { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [unique().on(table.userId, table.slug)])
+
 /** People who asked for new-edition emails (the Subscribe popup and the footer form). */
 export const newsletterSubscribers = pgTable('newsletter_subscribers', {
   id: text('id').primaryKey().$defaultFn(() => crypto.randomUUID()),

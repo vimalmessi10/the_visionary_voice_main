@@ -1,12 +1,13 @@
 import Link from 'next/link'
 
 type SiteHeaderProps = {
-  active: 'home' | 'magazine' | 'blog' | 'about'
+  active: 'home' | 'magazine' | 'articles' | 'blog' | 'about'
 }
 
 const navItems = [
   { href: '/', label: 'Home', key: 'home' },
   { href: '/magazine', label: 'Magazine', key: 'magazine' },
+  { href: '/articles', label: 'Articles', key: 'articles' },
   { href: '/blog', label: 'Blog', key: 'blog' },
   { href: '/about', label: 'About Us', key: 'about' },
 ] as const

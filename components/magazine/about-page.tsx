@@ -49,7 +49,7 @@ export function AboutPage({ copy, issues }: { copy: PageCopy; issues: Issue[] })
 
         <section className="container about-collection">
           <div className="about-collection-covers">{issues.slice(0, 2).map((issue) => <IssueCover issue={issue} key={issue.title} />)}</div>
-          <div><span className="eyebrow">Your next perspective is in here</span><h2 className="editorial">One collection. A world of ideas.</h2><p>Explore 650+ digital and web magazines, from leadership interviews to industry innovation. Find a familiar field, or discover something entirely new.</p><Link className="text-link" href="/magazine">Explore the magazine collection <span aria-hidden="true">↗</span></Link></div>
+          <div><span className="eyebrow">Your next perspective is in here</span><h2 className="editorial">One collection. A world of ideas.</h2><p>Explore published digital and web magazines, from leadership interviews to industry innovation.</p><Link className="text-link" href="/magazine">Explore the magazine collection <span aria-hidden="true">↗</span></Link></div>
         </section>
       </main>
       <SiteFooter />
