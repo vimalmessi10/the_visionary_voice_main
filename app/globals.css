@@ -6,7 +6,7 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  color-scheme: light;
+  color-scheme:  light;
   --paper: #f8f7f3;
   --ink: #20211f;
   --muted: #70716a;
