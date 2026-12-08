@@ -15,7 +15,7 @@ export const metadata: Metadata = {
   },
   robots: { index: true, follow: true },
   icons: {
-    icon: { url: '/favicon-96x96.png', sizes: '96x96', type: 'image/png' },
+    icon: { url: '/favicon-96x96.png', sizes: '180x180', type: 'image/png' },
     apple: '/apple-icon.png',
   },
 }
