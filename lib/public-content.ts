@@ -1,7 +1,7 @@
 import { desc, eq, and } from 'drizzle-orm'
 import { db } from '@/lib/db'
 import { cmsPages, magazineIssues } from '@/lib/db/schema'
-import { issues as fallbackIssues, type Issue } from '@/components/magazine/issue-cover'
+import type { Issue } from '@/components/magazine/issue-cover'
 
 export type PageCopy = Record<string, string>
 
@@ -9,14 +9,14 @@ export const defaultPageCopy: Record<string, PageCopy> = {
   home: {
     heroTitle: 'The people behind what comes next.',
     heroDescription: 'Fresh perspectives on business, through the leaders and organizations shaping it. Explore the world of The Visionary Voice, one edition at a time.',
-    leadTitle: 'Top 10 CEOs Inspiring the Business World 2022',
-    leadDescription: 'Featuring Agustin Correa and leadership perspectives on analytical thinking, business insight and meaningful organizational change.',
+    leadTitle: 'The latest perspectives from our magazine',
+    leadDescription: 'Explore the latest issue from The Visionary Voice.',
   },
   magazine: {
     heroTitle: 'Ideas worth turning to.',
     heroDescription: 'Explore our digital and web magazines. Leadership viewpoints, expert commentary and the people moving industries forward.',
-    featuredTitle: 'Top 10 CEOs Inspiring the Business World 2022',
-    featuredDescription: 'Discover our leadership editions and the business voices featured on the original covers.',
+    featuredTitle: 'Our latest published issue',
+    featuredDescription: 'Explore the latest issue from The Visionary Voice.',
   },
   about: {
     heroTitle: 'A wider lens on business.',
@@ -73,15 +73,10 @@ export async function getPublishedIssues(): Promise<Issue[]> {
         fileUrl: issue.fileUrl ? `/api/magazine-assets?id=${encodeURIComponent(issue.id)}&asset=issue` : undefined,
         featured: issue.featured,
       }))
-    // Keep the bundled editorial collection visible when an admin publishes
-    // managed issues. Uploaded issues are listed first, while matching IDs
-    // are only shown once.
-    const uploadedIds = new Set(uploadedIssues.map((issue) => issue.id))
-    return [...uploadedIssues, ...fallbackIssues.filter((issue) => !uploadedIds.has(issue.id))]
+    return uploadedIssues
   } catch (error) {
-    // Public pages have a bundled fallback issue list so a missing/unavailable
-    // database does not need to become a full-screen Next.js development error.
+    // Public pages stay available when the database cannot be reached.
     console.warn('[cms] Unable to load published magazine issues; using fallback content.', error instanceof Error ? error.message : error)
   }
-  return fallbackIssues
+  return []
 }

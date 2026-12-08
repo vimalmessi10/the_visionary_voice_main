@@ -9,9 +9,7 @@ const regions = ['America', 'Africa', 'Europe', 'Middle East', 'Asia']
 
 export function HomePage({ copy, issues }: { copy: PageCopy; issues: Issue[] }) {
   const featuredIssue = issues.find((issue) => issue.featured) ?? issues[0]
-  const editionDate = featuredIssue?.date ?? 'Latest edition'
-  const leadTitle = featuredIssue?.title ?? copy.leadTitle
-  const leadDescription = featuredIssue?.description || copy.leadDescription
+  const editionDate = featuredIssue?.date ?? 'No published issue yet'
 
   return (
     <div className="site-shell">
@@ -20,24 +18,24 @@ export function HomePage({ copy, issues }: { copy: PageCopy; issues: Issue[] }) 
         <section className="container home-hero">
           <div className="home-hero-top">
             <span className="eyebrow">Ideas. Leadership. Impact.</span>
-            <span className="muted" style={{ fontSize: 11, letterSpacing: 1.2 }}>GLOBAL BUSINESS MAGAZINE / {editionDate.toUpperCase()}</span>
+            <span className="muted" style={{ fontSize: 11, letterSpacing: 1.2 }}>GLOBAL BUSINESS MAGAZINE{featuredIssue ? ` / ${editionDate.toUpperCase()}` : ''}</span>
           </div>
           <div className="home-hero-grid">
             <div className="home-hero-copy">
               <h1 className="editorial home-hero-title">{copy.heroTitle}</h1>
               <p className="home-hero-description">{copy.heroDescription}</p>
             </div>
-            <div className="hero-cover-well cover-well">
+            {featuredIssue ? <div className="hero-cover-well cover-well">
               <IssueCover issue={featuredIssue} className="hero-cover" priority />
               <div className="cover-caption"><span>THE DIGITAL EDITION</span><span>{editionDate}</span></div>
-            </div>
+            </div> : <div className="hero-cover-well cover-well"><p className="empty-state">Our next digital issue will appear here once it is published.</p></div>}
             <div className="lead-issue">
-              <span className="eyebrow">The lead edition / {editionDate}</span>
-              <h2 className="editorial">{leadTitle}</h2>
-              <p>{leadDescription}</p>
+              <span className="eyebrow">{featuredIssue ? `The lead edition / ${editionDate}` : 'The Visionary Voice'}</span>
+              <h2 className="editorial">{featuredIssue?.title ?? 'A new perspective is coming soon.'}</h2>
+              <p>{featuredIssue?.description || (featuredIssue ? copy.leadDescription : 'Check back soon for our latest published magazine.')}</p>
             </div>
             <div className="home-hero-actions">
-              <Link className="primary-button" href={issueReaderHref(featuredIssue)}>Read the issue <span aria-hidden="true">↗</span></Link>
+              {featuredIssue && <Link className="primary-button" href={issueReaderHref(featuredIssue)}>Read the issue <span aria-hidden="true">↗</span></Link>}
               <Link className="text-link" href="/magazine">Explore all magazines <span aria-hidden="true">↗</span></Link>
             </div>
               {/* <div className="home-hero-actions">
@@ -54,20 +52,7 @@ export function HomePage({ copy, issues }: { copy: PageCopy; issues: Issue[] }) 
             <Link className="text-link" href="/magazine">View the magazine archive <span aria-hidden="true">↗</span></Link>
           </div>
           <div className="issue-grid">
-            {issues.slice(0, 4).map((issue) => <IssueCard key={issue.id} issue={issue} />)}
-          </div>
-        </section>
-
-        <section className="container home-section">
-          <div className="rule" />
-          <div className="section-heading-row" style={{ marginTop: 28 }}>
-            <h2 className="editorial section-title">Behind the cover</h2>
-            <p className="muted" style={{ margin: 0, fontSize: 13 }}>Leadership stories from our latest editions</p>
-          </div>
-          <div className="editorial-row">
-            <EditorialTeaser issue={issues.find((issue) => issue.industry === 'Technology') ?? issues[0]} eyebrow="Technology / Leadership" body="Inside our MEA edition on leadership and the changing enterprise technology landscape." />
-            <EditorialTeaser issue={issues.find((issue) => issue.industry === 'Healthcare') ?? issues[0]} eyebrow="Healthcare / America" body="Explore the expertise, decisions and ideas behind a changing healthcare sector." />
-            <EditorialTeaser issue={issues.find((issue) => issue.industry === 'Leadership') ?? issues[0]} eyebrow="Leadership / Global" body="Discover The Rise List and the leaders to watch in our October collection." />
+            {issues.length ? issues.slice(0, 4).map((issue) => <IssueCard key={issue.id} issue={issue} />) : <p className="muted">There are no published magazine issues yet.</p>}
           </div>
         </section>
 
@@ -99,10 +84,6 @@ export function HomePage({ copy, issues }: { copy: PageCopy; issues: Issue[] }) 
 
 function IssueCard({ issue }: { issue: Issue }) {
   return <article className="issue-card"><Link href={issueReaderHref(issue)} aria-label={`Read ${issue.title}`}><IssueCover issue={issue} className="issue-card-cover" /></Link><span className="issue-card-date">{issue.date}</span><h3 className="editorial">{issue.title}</h3><p className="issue-card-meta">{issue.region} · {issue.industry} / Digital edition</p><Link className="text-link" href={issueReaderHref(issue)}>Read issue <span aria-hidden="true">↗</span></Link></article>
-}
-
-function EditorialTeaser({ issue, eyebrow, body }: { issue: Issue; eyebrow: string; body: string }) {
-  return <article><span className="eyebrow" style={{ fontSize: 9 }}>{eyebrow}</span><h3 className="editorial">{issue.title}</h3><p>{issue.description || body}</p><Link className="text-link" href={issueReaderHref(issue)} style={{ marginTop: 14 }}>Explore the edition <span aria-hidden="true">↗</span></Link></article>
 }
 
 function TaxonomyLink({ label, href }: { label: string; href: string }) {

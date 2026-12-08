@@ -18,6 +18,7 @@ import { uploadToStorage } from "@/lib/upload";
 import { FileDropzone } from "./file-dropzone";
 import { SummaryPreview } from "@/components/magazine/summary-preview";
 import { authClient } from "@/lib/auth-client";
+import { deleteGuestArticle, getGuestArticleForAdmin, setGuestArticlePublished } from "@/lib/actions/guest-articles";
 import {
   createMagazineIssue,
   deleteMagazineIssue,
@@ -30,6 +31,7 @@ import { deleteBlogPost, setBlogPostPublished } from "@/lib/actions/blog";
 import { removeSubscriber, sendNewsletter } from "@/lib/actions/newsletter";
 import type { PageImage } from "@/lib/db/schema";
 import { BLOG_NOTICE_KEY, BlogEditor } from "./blog-editor";
+import { GuestArticleEditor } from "./guest-article-editor";
 
 /** Matches the server limit in lib/actions/admin.ts; parsed PDF text can be long. */
 const MAX_ARTICLE_CHARS = 1_000_000;
@@ -81,6 +83,18 @@ type BlogPostRow = {
   updatedAt: string;
   words: number;
 };
+type GuestArticleRow = {
+  id: string;
+  title: string;
+  slug: string;
+  excerpt: string;
+  author: string;
+  category: string;
+  published: boolean;
+  publishedAt: string | null;
+  updatedAt: string;
+};
+type EditableGuestArticle = GuestArticleRow & { content: string };
 type Newsletter = {
   /** RESEND_API_KEY and NEWSLETTER_FROM are set. */
   ready: boolean;
@@ -121,17 +135,18 @@ type DashboardProps = {
   contacts: Contact[];
   issues: Issue[];
   posts: BlogPostRow[];
+  guestArticles: GuestArticleRow[];
   newsletter: Newsletter;
   pages: PageRecord[];
   analytics: Analytics;
   adminName?: string;
   initialPanel?: string;
-  /** `?tab=blog` opens the Blog tab of "Upload" / "Your issues". */
+  /** `?tab=blog` or `?tab=articles` selects a content type. */
   initialTab?: string;
   savedIssueId?: string;
 };
-/** "Upload" and "Your issues" each have a Magazine and a Blog tab. */
-type Kind = "magazine" | "blog";
+/** "Upload" and "Your issues" share Magazine, Blog, and Articles tabs. */
+type Kind = "magazine" | "blog" | "articles";
 type Panel =
   | "overview"
   | "contacts"
@@ -157,6 +172,7 @@ export function AdminDashboard({
   contacts,
   issues,
   posts,
+  guestArticles,
   newsletter,
   pages,
   analytics,
@@ -174,10 +190,11 @@ export function AdminDashboard({
       : (panels.find((item) => item.id === initialPanel)?.id ?? "overview"),
   );
   const [kind, setKind] = useState<Kind>(
-    initialTab === "blog" || initialPanel === "blog" ? "blog" : "magazine",
+    initialTab === "articles" || initialTab === "guest-articles" ? "articles" : initialTab === "blog" || initialPanel === "blog" ? "blog" : "magazine",
   );
   // The id of the post being written in Upload → Blog; a new one after each save.
   const [draftId, setDraftId] = useState(() => crypto.randomUUID());
+  const [guestArticleToEdit, setGuestArticleToEdit] = useState<EditableGuestArticle | null>(null);
   const blogCategories = useMemo(
     () =>
       Array.from(new Set(posts.map((post) => post.category).filter(Boolean))).sort(),
@@ -346,8 +363,8 @@ export function AdminDashboard({
             <span className="eyebrow">Administrator workspace</span>
             <h1 className="editorial">Your publication, in view.</h1>
             <p>
-              Manage magazine issues, page copy, inquiries and consented
-              audience analytics.
+              Manage magazine issues, articles, blog posts, page copy,
+              inquiries and consented audience analytics.
             </p>
           </div>
           <Link className="text-link" href="/">
@@ -391,6 +408,7 @@ export function AdminDashboard({
           <MagazinesPanel
             issueCount={issues.length}
             postCount={posts.length}
+            guestArticleCount={guestArticles.length}
             userId={userId}
             runAction={runAction}
             onNavigate={showPanel}
@@ -422,12 +440,21 @@ export function AdminDashboard({
                 }}
               />
             }
+            guestArticleEditor={
+              <GuestArticleEditor key={guestArticleToEdit?.id ?? "new-guest-article"} article={guestArticleToEdit ?? undefined} onSaved={(saved) => {
+                setPanel("issues");
+                setKind("articles");
+                setGuestArticleToEdit(null);
+                setNotice(saved);
+              }} />
+            }
           />
         )}
         {panel === "issues" && (
           <IssuesPanel
             issues={issues}
             posts={posts}
+            guestArticles={guestArticles}
             userId={userId}
             runAction={runAction}
             onNavigate={showPanel}
@@ -799,7 +826,7 @@ function KindTabs({
 }) {
   return (
     <div className="kind-tabs" role="tablist" aria-label="Content type">
-      {(["magazine", "blog"] as const).map((item) => (
+      {(["magazine", "blog", "articles"] as const).map((item) => (
         <button
           key={item}
           type="button"
@@ -808,7 +835,7 @@ function KindTabs({
           className={kind === item ? "kind-tab is-active" : "kind-tab"}
           onClick={() => onChange(item)}
         >
-          {item === "magazine" ? "Magazine" : "Blog"}
+          {item === "magazine" ? "Magazine" : item === "blog" ? "Blog" : "Articles"}
           {counts && <span className="kind-tab-count">{counts[item]}</span>}
         </button>
       ))}
@@ -819,23 +846,27 @@ function KindTabs({
 function MagazinesPanel({
   issueCount,
   postCount,
+  guestArticleCount,
   userId,
   runAction,
   onNavigate,
   kind,
   onKindChange,
   blogEditor,
+  guestArticleEditor,
 }: {
   issueCount: number;
   postCount: number;
+  guestArticleCount: number;
   userId: string;
   runAction: RunAction;
   onNavigate: (panel: Panel) => void;
   kind: Kind;
   onKindChange: (kind: Kind) => void;
   blogEditor: ReactNode;
+  guestArticleEditor: ReactNode;
 }) {
-  const count = kind === "magazine" ? issueCount : postCount;
+  const count = kind === "magazine" ? issueCount : kind === "blog" ? postCount : guestArticleCount;
   return (
     <section className="admin-panel">
       <KindTabs kind={kind} onChange={onKindChange} />
@@ -843,13 +874,13 @@ function MagazinesPanel({
         <div>
           <span className="eyebrow">Publication library</span>
           <h2 className="editorial">
-            {kind === "magazine" ? "Upload a new issue" : "Write a blog post"}
+            {kind === "magazine" ? "Upload a new issue" : kind === "blog" ? "Write a blog post" : "Add an article"}
           </h2>
         </div>
         <p>
           {kind === "magazine"
             ? "Provide a PDF, article text file, or pasted article. PDFs may be up to 400 MB."
-            : "Write the post, add a cover, then save it as a draft or publish it to the blog."}
+            : kind === "blog" ? "Write the post, add a cover, then save it as a draft or publish it to the blog." : "Prepare a contributor article, save it as a draft, or publish it to Articles."}
         </p>
       </div>
       {kind === "magazine" ? (
@@ -858,22 +889,24 @@ function MagazinesPanel({
           runAction={runAction}
           onNavigate={onNavigate}
         />
-      ) : (
+      ) : kind === "blog" ? (
         blogEditor
+      ) : (
+        guestArticleEditor
       )}
       {count > 0 && (
         <p className="issue-library-link">
           {count}{" "}
           {kind === "magazine"
             ? count === 1 ? "issue" : "issues"
-            : count === 1 ? "blog post" : "blog posts"}{" "}
+            : kind === "blog" ? count === 1 ? "blog post" : "blog posts" : count === 1 ? "article" : "articles"}{" "}
           so far.{" "}
           <button
             className="text-link"
             type="button"
             onClick={() => onNavigate("issues")}
           >
-            Open your {kind === "magazine" ? "issues" : "blog posts"}{" "}
+            Open your {kind === "magazine" ? "issues" : kind === "blog" ? "blog posts" : "articles"}{" "}
             <span aria-hidden="true">→</span>
           </button>
         </p>
@@ -885,6 +918,7 @@ function MagazinesPanel({
 function IssuesPanel({
   issues,
   posts,
+  guestArticles,
   userId,
   runAction,
   onNavigate,
@@ -893,6 +927,7 @@ function IssuesPanel({
 }: {
   issues: Issue[];
   posts: BlogPostRow[];
+  guestArticles: GuestArticleRow[];
   userId: string;
   runAction: RunAction;
   onNavigate: (panel: Panel) => void;
@@ -900,27 +935,30 @@ function IssuesPanel({
   onKindChange: (kind: Kind) => void;
 }) {
   const publishedPosts = posts.filter((post) => post.published).length;
+  const publishedGuestArticles = guestArticles.filter((article) => article.published).length;
   return (
     <section className="admin-panel">
       <KindTabs
         kind={kind}
         onChange={onKindChange}
-        counts={{ magazine: issues.length, blog: posts.length }}
+        counts={{ magazine: issues.length, blog: posts.length, articles: guestArticles.length }}
       />
       <div className="admin-panel-heading">
         <div>
           <span className="eyebrow">Publication library</span>
           <h2 className="editorial">
-            {kind === "magazine" ? "Your issues" : "Your blog posts"}{" "}
+            {kind === "magazine" ? "Your issues" : kind === "blog" ? "Your blog posts" : "Your articles"}{" "}
             <span className="issue-count">
-              {kind === "magazine" ? issues.length : posts.length}
+              {kind === "magazine" ? issues.length : kind === "blog" ? posts.length : guestArticles.length}
             </span>
           </h2>
         </div>
         <p>
           {kind === "magazine"
             ? "Draft issues stay private until published. Open an issue’s summary to read it."
-            : `${publishedPosts} published · ${posts.length - publishedPosts} ${posts.length - publishedPosts === 1 ? "draft" : "drafts"}. Drafts stay private until published.`}
+            : kind === "blog"
+              ? `${publishedPosts} published · ${posts.length - publishedPosts} ${posts.length - publishedPosts === 1 ? "draft" : "drafts"}. Drafts stay private until published.`
+              : `${publishedGuestArticles} published · ${guestArticles.length - publishedGuestArticles} ${guestArticles.length - publishedGuestArticles === 1 ? "draft" : "drafts"}. Drafts stay private until published.`}
         </p>
       </div>
       {kind === "blog" ? (
@@ -932,7 +970,39 @@ function IssuesPanel({
             onNavigate("magazines");
           }}
         />
-      ) : issues.length ? (
+      ) : kind === "articles" ? guestArticles.length ? (
+        <div className="managed-issues">
+          <div className="managed-issue-actions"><button className="primary-button" type="button" onClick={() => {
+            setGuestArticleToEdit(null);
+            onNavigate("magazines");
+          }}>Add an article</button></div>
+          {guestArticles.map((article) => <article className="managed-issue" key={article.id}>
+            <div className="managed-issue-copy">
+              <div className="managed-issue-meta">
+                <span className={article.published ? "status-pill published" : "status-pill"}>{article.published ? "Published" : "Draft"}</span>
+                {article.category && <span>{article.category}</span>}
+                {article.author && <span>By {article.author}</span>}
+                <span>Edited {new Date(article.updatedAt).toLocaleDateString()}</span>
+              </div>
+              <h3 className="editorial">{article.title}</h3>
+              {article.excerpt && <p>{article.excerpt}</p>}
+            </div>
+            <div className="managed-issue-actions">
+              {article.published && <Link className="text-link" href={`/articles/${article.slug}`} target="_blank">View <span aria-hidden="true">↗</span></Link>}
+              <button className="secondary-button" type="button" onClick={() => {
+                void getGuestArticleForAdmin(article.id).then((editable) => {
+                  setGuestArticleToEdit({ ...article, ...editable });
+                  onNavigate("magazines");
+                }).catch(() => setNotice("This article could not be loaded. Please try again."));
+              }}>Edit</button>
+              <button className="secondary-button" type="button" onClick={() => runAction(() => setGuestArticlePublished(article.id, !article.published), article.published ? `“${article.title}” unpublished.` : `“${article.title}” is published in Articles.`)}>{article.published ? "Unpublish" : "Publish"}</button>
+              <button className="text-danger" type="button" onClick={() => {
+                if (window.confirm(`Delete “${article.title}”? This cannot be undone.`)) runAction(() => deleteGuestArticle(article.id), `“${article.title}” deleted.`)
+              }}>Delete</button>
+            </div>
+          </article>)}
+        </div>
+      ) : <div className="empty-state"><h3 className="editorial">No articles yet</h3><p>Write a contributor article, then save it as a draft or publish it.</p><button className="primary-button" type="button" onClick={() => onNavigate("magazines")}>Add an article</button></div> : issues.length ? (
         <div className="managed-issues">
           {issues.map((issue) => (
             <IssueManager

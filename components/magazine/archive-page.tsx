@@ -13,11 +13,11 @@ export function ArchivePage({ issues, copy, initialIndustry, initialRegion }: { 
   const regions = ['All regions', ...Array.from(new Set(issues.map((issue) => issue.region).filter(Boolean)))]
   const years = ['All years', ...Array.from(new Set(issues.map((issue) => issue.date.match(/\d{4}/)?.[0]).filter((year): year is string => Boolean(year))))]
   const featuredIssue = issues.find((issue) => issue.featured) ?? issues[0]
-  const featuredTimestamp = Date.parse(featuredIssue.date)
+  const featuredTimestamp = featuredIssue ? Date.parse(featuredIssue.date) : Number.NaN
   // "November 2026" parses as local midnight on the 1st, so read the month in local time too:
   // reading it in UTC gives October for every timezone ahead of UTC (e.g. India).
-  const featuredMonth = Number.isNaN(featuredTimestamp) ? '11' : String(new Date(featuredTimestamp).getMonth() + 1).padStart(2, '0')
-  const featuredYear = featuredIssue.date.match(/\d{4}/)?.[0] ?? '2026'
+  const featuredMonth = Number.isNaN(featuredTimestamp) ? '' : String(new Date(featuredTimestamp).getMonth() + 1).padStart(2, '0')
+  const featuredYear = featuredIssue?.date.match(/\d{4}/)?.[0] ?? ''
   const [query, setQuery] = useState('')
   const [industry, setIndustry] = useState(industries.includes(initialIndustry ?? '') ? initialIndustry! : 'All industries')
   const [region, setRegion] = useState(regions.includes(initialRegion ?? '') ? initialRegion! : 'All regions')
@@ -65,17 +65,19 @@ export function ArchivePage({ issues, copy, initialIndustry, initialRegion }: { 
           </form>
           <div className="rule" style={{ marginTop: 16 }} />
           <section className="featured-issue" aria-labelledby="featured-title">
-            <div className="featured-topline"><span className="eyebrow">In focus / The current issue</span><span className="issue-number mobile-issue-number"><strong className="editorial">{featuredMonth}</strong><span>{featuredYear}</span></span></div>
-            <div className="featured-cover-well cover-well"><IssueCover issue={featuredIssue} className="featured-cover" /></div>
-            <div className="featured-copy"><h2 className="editorial" id="featured-title">{featuredIssue.title}</h2><p>{featuredIssue.description || copy.featuredDescription}</p><p className="muted" style={{ fontSize: 12 }}>{featuredIssue.date}&nbsp;&nbsp; / &nbsp;&nbsp;Digital edition</p><Link className="text-link" href={issueReaderHref(featuredIssue)}>Read the issue <span aria-hidden="true">↗</span></Link></div>
-            <div className="issue-number desktop-issue-number"><strong className="editorial">{featuredMonth}</strong><span>{featuredYear}</span></div>
+            {featuredIssue ? <>
+              <div className="featured-topline"><span className="eyebrow">In focus / The current issue</span><span className="issue-number mobile-issue-number"><strong className="editorial">{featuredMonth}</strong><span>{featuredYear}</span></span></div>
+              <div className="featured-cover-well cover-well"><IssueCover issue={featuredIssue} className="featured-cover" /></div>
+              <div className="featured-copy"><h2 className="editorial" id="featured-title">{featuredIssue.title}</h2><p>{featuredIssue.description || copy.featuredDescription}</p><p className="muted" style={{ fontSize: 12 }}>{featuredIssue.date}&nbsp;&nbsp; / &nbsp;&nbsp;Digital edition</p><Link className="text-link" href={issueReaderHref(featuredIssue)}>Read the issue <span aria-hidden="true">↗</span></Link></div>
+              <div className="issue-number desktop-issue-number"><strong className="editorial">{featuredMonth}</strong><span>{featuredYear}</span></div>
+            </> : <div className="empty-state"><span className="eyebrow">The Visionary Voice archive</span><h2 className="editorial" id="featured-title">No magazines have been published yet.</h2><p>Published issues will appear here when they are added to the database.</p></div>}
           </section>
         </section>
         <section className="container archive-results" id="latest">
           <div className="rule" />
           <div className="section-heading-row archive-results-heading" style={{ marginTop: 28 }}><div><h2 className="editorial section-title">Latest issues</h2><p className="muted" style={{ margin: '8px 0 0', fontSize: 12 }}>{sortedIssues.length} issues in this view</p></div><label className="archive-sort">Sort by <select aria-label="Sort issues" value={sort} onChange={(event) => { setSort(event.target.value); setPage(1) }}><option value="newest">Newest first</option><option value="oldest">Oldest first</option></select></label></div>
           <div className="archive-grid">
-            {sortedIssues.length ? visibleIssues.map((issue) => <IssueCard key={issue.id ?? issue.title} issue={issue} />) : <div className="empty-state"><span className="eyebrow">Search results / 0 issues</span><h3 className="editorial">No issues found{query ? ` for “${query}”` : ''}.</h3><p>Try a broader topic or clear your industry, region and year filters to explore the full collection.</p><button className="secondary-button" onClick={resetFilters}>Clear search &amp; filters <span aria-hidden="true">↗</span></button></div>}
+            {sortedIssues.length ? visibleIssues.map((issue) => <IssueCard key={issue.id} issue={issue} />) : <div className="empty-state"><span className="eyebrow">{issues.length ? 'Search results / 0 issues' : 'The Visionary Voice archive'}</span><h3 className="editorial">{issues.length ? `No issues found${query ? ` for “${query}”` : ''}.` : 'No published magazines yet.'}</h3><p>{issues.length ? 'Try a broader topic or clear your industry, region and year filters to explore the full collection.' : 'Published issues will appear here when they are added to the database.'}</p>{issues.length > 0 && <button className="secondary-button" onClick={resetFilters}>Clear search &amp; filters <span aria-hidden="true">↗</span></button>}</div>}
           </div>
           {sortedIssues.length > 0 && <div className="archive-pagination"><p className="muted">Showing {(page - 1) * 8 + 1}–{Math.min(page * 8, sortedIssues.length)} of {sortedIssues.length} published issues</p><nav className="pagination-items" aria-label="Magazine pages">{page > 1 && <button className="page-button" onClick={() => setPage((current) => Math.max(current - 1, 1))} aria-label="Previous page">← Previous</button>}{Array.from({ length: pageCount }, (_, index) => index + 1).map((pageNumber) => <button className="page-button" key={pageNumber} aria-current={page === pageNumber ? 'page' : undefined} onClick={() => setPage(pageNumber)}>{pageNumber}</button>)}{page < pageCount && <button className="page-button" onClick={() => setPage((current) => Math.min(current + 1, pageCount))} aria-label="Next page">Next →</button>}</nav></div>}
         </section>
