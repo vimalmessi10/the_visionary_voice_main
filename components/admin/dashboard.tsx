@@ -460,6 +460,8 @@ export function AdminDashboard({
             onNavigate={showPanel}
             kind={kind}
             onKindChange={setKind}
+            setGuestArticleToEdit={setGuestArticleToEdit}
+            setNotice={setNotice}
           />
         )}
         {panel === "pages" && (
@@ -924,6 +926,8 @@ function IssuesPanel({
   onNavigate,
   kind,
   onKindChange,
+  setGuestArticleToEdit,
+  setNotice,
 }: {
   issues: Issue[];
   posts: BlogPostRow[];
@@ -933,6 +937,8 @@ function IssuesPanel({
   onNavigate: (panel: Panel) => void;
   kind: Kind;
   onKindChange: (kind: Kind) => void;
+  setGuestArticleToEdit: (article: EditableGuestArticle | null) => void;
+  setNotice: (notice: string) => void;
 }) {
   const publishedPosts = posts.filter((post) => post.published).length;
   const publishedGuestArticles = guestArticles.filter((article) => article.published).length;
