@@ -469,10 +469,6 @@ export function AdminDashboard({
             pages={pages}
             pending={pending}
             runAction={runAction}
-            onEditContent={(contentKind) => {
-              setKind(contentKind);
-              setPanel("issues");
-            }}
           />
         )}
         {panel === "newsletter" && (
@@ -1706,12 +1702,10 @@ function PagesPanel({
   pages,
   pending,
   runAction,
-  onEditContent,
 }: {
   pages: PageRecord[];
   pending: boolean;
   runAction: (action: () => Promise<unknown>, success: string) => void;
-  onEditContent: (kind: "blog" | "articles") => void;
 }) {
   const [slug, setSlug] = useState(pages[0]?.slug ?? "home");
   const page = pages.find((item) => item.slug === slug) ?? pages[0];
@@ -1753,9 +1747,7 @@ function PagesPanel({
             value={slug}
             onChange={(event) => {
               const value = event.target.value;
-              if (value === "__blog") onEditContent("blog");
-              else if (value === "__articles") onEditContent("articles");
-              else choosePage(value);
+              choosePage(value);
             }}
           >
             {pages.map((item) => (
@@ -1763,8 +1755,6 @@ function PagesPanel({
                 {item.title}
               </option>
             ))}
-            <option value="__blog">Blog</option>
-            <option value="__articles">Articles</option>
           </select>
         </label>
         <span className={published ? "status-pill published" : "status-pill"}>

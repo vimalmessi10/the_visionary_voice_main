@@ -3,6 +3,7 @@ import Image from 'next/image'
 import { SiteHeader } from '@/components/magazine/site-header'
 import { SiteFooter } from '@/components/magazine/site-footer'
 import type { PublicBlogPost } from '@/lib/blog'
+import type { PageCopy } from '@/lib/public-content'
 
 const postHref = (post: PublicBlogPost) => `/blog/${post.slug}`
 
@@ -20,14 +21,14 @@ function PostImage({ post, sizes, priority = false }: { post: PublicBlogPost; si
 }
 
 /** The public /blog page: the newest post up top, then the rest as a grid. */
-export function BlogIndex({ posts, categories, activeCategory }: { posts: PublicBlogPost[]; categories: string[]; activeCategory?: string }) {
+export function BlogIndex({ posts, categories, activeCategory, copy }: { posts: PublicBlogPost[]; categories: string[]; activeCategory?: string; copy: PageCopy }) {
   const [lead, ...rest] = posts
   return <div className="site-shell">
     <SiteHeader active="blog" />
     <main>
       <section className="container blog-intro">
         <div className="home-hero-top"><span className="eyebrow">The Visionary Voice blog</span><span className="muted" style={{ fontSize: 11, letterSpacing: 1.2 }}>IDEAS, NOTES &amp; INTERVIEWS</span></div>
-        <div className="archive-headline"><h1 className="editorial">Between the editions.</h1><p>Shorter reads from our editors: the ideas, people and conversations behind the magazine.</p></div>
+        <div className="archive-headline"><h1 className="editorial">{copy.heroTitle}</h1><p>{copy.heroDescription}</p></div>
         {categories.length > 1 && <nav className="blog-categories" aria-label="Blog categories">
           <Link className={!activeCategory ? 'blog-chip is-active' : 'blog-chip'} href="/blog" aria-current={!activeCategory ? 'page' : undefined}>All posts</Link>
           {categories.map((category) => <Link key={category} className={activeCategory === category ? 'blog-chip is-active' : 'blog-chip'} href={`/blog?category=${encodeURIComponent(category)}`} aria-current={activeCategory === category ? 'page' : undefined}>{category}</Link>)}

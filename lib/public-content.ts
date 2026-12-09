@@ -25,6 +25,14 @@ export const defaultPageCopy: Record<string, PageCopy> = {
     missionTitle: 'To put meaningful business stories in focus.',
     missionDescription: 'We spotlight leaders and innovative organizations to explore not only what they do, but how they think. Our aim is to make room for ideas that inform, challenge assumptions and offer a fresh point of view.',
   },
+  blog: {
+    heroTitle: 'Between the editions.',
+    heroDescription: 'Shorter reads from our editors: the ideas, people and conversations behind the magazine.',
+  },
+  articles: {
+    heroTitle: 'Articles',
+    heroDescription: 'Ideas and expertise from contributors across the industries shaping what comes next.',
+  },
 }
 
 export async function getPublishedPageCopy(slug: string): Promise<PageCopy> {

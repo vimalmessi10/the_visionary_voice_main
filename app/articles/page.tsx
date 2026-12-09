@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { SiteHeader } from '@/components/magazine/site-header'
 import { SiteFooter } from '@/components/magazine/site-footer'
 import { getPublishedGuestArticles } from '@/lib/guest-articles'
+import { getPublishedPageCopy } from '@/lib/public-content'
 
 export const dynamic = 'force-dynamic'
 export const metadata: Metadata = {
@@ -12,6 +13,7 @@ export const metadata: Metadata = {
 
 export default async function GuestArticlesPage() {
   const articles = await getPublishedGuestArticles()
+  const copy = await getPublishedPageCopy('articles')
   const [lead, ...rest] = articles
 
   return <div className="site-shell">
@@ -19,7 +21,7 @@ export default async function GuestArticlesPage() {
     <main>
       <section className="container blog-intro">
         <div className="home-hero-top"><span className="eyebrow">The Visionary Voice</span><span className="muted" style={{ fontSize: 11, letterSpacing: 1.2 }}>CONTRIBUTOR PERSPECTIVES</span></div>
-        <div className="archive-headline"><h1 className="editorial articles-page-title">Articles</h1><p>Ideas and expertise from contributors across the industries shaping what comes next.</p></div>
+        <div className="archive-headline"><h1 className="editorial articles-page-title">{copy.heroTitle}</h1><p>{copy.heroDescription}</p></div>
       </section>
       {lead ? <>
         <section className="container guest-article-lead">

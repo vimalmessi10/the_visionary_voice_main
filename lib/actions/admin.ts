@@ -43,7 +43,7 @@ function scheduleSummary(issueId: string) {
   })
 }
 
-const pageSlugs = new Set(['home', 'magazine', 'about'])
+const pageSlugs = new Set(['home', 'magazine', 'about', 'blog', 'articles'])
 const contactStatuses = new Set(['new', 'contacted', 'qualified', 'archived'])
 const issueIdPattern = /^[a-zA-Z0-9-]{20,50}$/
 
@@ -74,6 +74,8 @@ export async function savePageContent(input: { slug: string; title: string; cont
   revalidatePath('/')
   revalidatePath('/magazine')
   revalidatePath('/about')
+  revalidatePath('/blog')
+  revalidatePath('/articles')
   revalidatePath('/admin')
 }
 
