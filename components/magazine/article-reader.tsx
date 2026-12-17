@@ -4,44 +4,77 @@ import Link from "next/link";
 import Image from "next/image";
 import { ArrowLeft, BookOpen, Download, ExternalLink } from "lucide-react";
 import { tidyExtractedText } from "@/lib/text-tidy";
+import { type Block, inline, parseBlocks } from "@/components/blog/blog-content";
 import { SummaryPreview } from "./summary-preview";
 import type { Issue } from "./issue-cover";
 import { RailSection, type RailItem } from "./explore-rail";
 import { SubscribeButton } from "@/components/subscribe-button";
 
-function paragraphs(text: string) {
-  const parts = text
-    .split(/\n\s*\n/)
-    .map((part) => part.replace(/\s+/g, " ").trim())
-    .filter(Boolean);
-  // PDF text boxes can split one sentence across two blocks ("…expects evidence of" /
-  // "practical engineering capability."). Rejoin a block that stops mid-sentence with the
-  // next block when that one continues in lowercase.
-  const merged: string[] = [];
-  for (const part of parts) {
+/**
+ * Article text is light Markdown, the same as blog posts: "#"/"##" headings, **bold**, *italic*,
+ * [links](https://…), "> " quotes, "- " / "1. " lists and "---" dividers, which editors add with
+ * the admin toolbar. Text extracted from a PDF is mostly plain paragraphs.
+ *
+ * PDF text boxes can split one sentence across two blocks ("…expects evidence of" /
+ * "practical engineering capability."). A paragraph that stops mid-sentence is rejoined with
+ * the next one when that one continues in lowercase.
+ */
+function articleBlocks(text: string) {
+  const merged: Block[] = [];
+  const stopsMidSentence = (before: string, after: string) =>
+    /[,–—-]$/.test(before) ||
+    (!/[.!?:;"”’)]$/.test(before) && /^[\p{Ll}]/u.test(after));
+  for (const block of parseBlocks(text, { lazyListLines: true })) {
     const previous = merged[merged.length - 1];
-    const continues =
-      previous &&
-      !previous.startsWith("# ") &&
-      !part.startsWith("# ") &&
-      (/[,–—-]$/.test(previous) ||
-        (!/[.!?:;"”’)]$/.test(previous) && /^[\p{Ll}]/u.test(part)));
-    if (continues) merged[merged.length - 1] = `${previous} ${part}`;
-    else merged.push(part);
+    if (block.type === "p" && previous?.type === "p" && stopsMidSentence(previous.text, block.text)) {
+      previous.text = `${previous.text} ${block.text}`;
+    } else if (
+      block.type === "p" &&
+      (previous?.type === "ol" || previous?.type === "ul") &&
+      stopsMidSentence(previous.items[previous.items.length - 1], block.text)
+    ) {
+      // A list item whose sentence carries on past a blank line, as wrapped PDF lines often do.
+      previous.items[previous.items.length - 1] += ` ${block.text}`;
+    } else merged.push(block);
   }
   return merged;
 }
 
+/** PDF text uses underscores in maths and file names, so only *asterisks* make italics. */
+const plain = { underscores: false };
+
 function EditorialCopy({ text }: { text: string }) {
   return (
     <>
-      {paragraphs(text).map((block, index) =>
-        block.startsWith("# ") ? (
-          <h2 key={index}>{block.slice(2)}</h2>
-        ) : (
-          <p key={index}>{block.replace(/\n+/g, " ")}</p>
-        ),
-      )}
+      {articleBlocks(text).map((block, index) => {
+        switch (block.type) {
+          case "h2":
+            return <h2 key={index}>{inline(block.text, plain)}</h2>;
+          case "h3":
+            return <h3 key={index}>{inline(block.text, plain)}</h3>;
+          case "quote":
+            return (
+              <blockquote key={index} className="summary-quote">
+                <p>{inline(block.text, plain)}</p>
+              </blockquote>
+            );
+          case "ul":
+          case "ol": {
+            const List = block.type;
+            return (
+              <List key={index} className="summary-list" start={block.type === "ol" ? block.start : undefined}>
+                {block.items.map((item, itemIndex) => (
+                  <li key={itemIndex}>{inline(item, plain)}</li>
+                ))}
+              </List>
+            );
+          }
+          case "hr":
+            return <hr key={index} className="summary-rule" />;
+          default:
+            return <p key={index}>{inline(block.text, plain)}</p>;
+        }
+      })}
     </>
   );
 }

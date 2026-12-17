@@ -15,12 +15,20 @@ export function BlogContent({ content }: { content: string }) {
   return <>{parseBlocks(content).map((block, index) => renderBlock(block, index))}</>
 }
 
-type Block =
+export type Block =
   | { type: 'h2' | 'h3' | 'p' | 'quote'; text: string }
-  | { type: 'ul' | 'ol'; items: string[] }
+  | { type: 'ul' | 'ol'; items: string[]; start?: number }
   | { type: 'hr' }
 
-function parseBlocks(content: string): Block[] {
+export type ParseOptions = {
+  /**
+   * A line straight after a list item that is not itself an item continues that item (as in
+   * Markdown), instead of starting a paragraph. For PDF text, where items wrap onto new lines.
+   */
+  lazyListLines?: boolean
+}
+
+export function parseBlocks(content: string, { lazyListLines = false }: ParseOptions = {}): Block[] {
   const blocks: Block[] = []
   const lines = content.replace(/\r\n?/g, '\n').split('\n')
   let paragraph: string[] = []
@@ -51,8 +59,17 @@ function parseBlocks(content: string): Block[] {
     if (listPattern) {
       flush()
       const items = [line.replace(listPattern, '')]
-      while (index + 1 < lines.length && listPattern.test(lines[index + 1].trim())) items.push(lines[++index].trim().replace(listPattern, ''))
-      blocks.push({ type: listPattern.source.startsWith('^\\d') ? 'ol' : 'ul', items })
+      while (index + 1 < lines.length) {
+        const next = lines[index + 1].trim()
+        if (listPattern.test(next)) items.push(next.replace(listPattern, ''))
+        else if (lazyListLines && next && !/^(#{1,3}\s|>|-{3,}$|\*{3,}$)/.test(next)) items[items.length - 1] += ` ${next}`
+        else break
+        index += 1
+      }
+      const ordered = listPattern.source.startsWith('^\\d')
+      // A numbered list keeps its first number, so items split into separate lists still count on.
+      const start = ordered ? parseInt(line, 10) : 1
+      blocks.push(ordered ? { type: 'ol', items, ...(start !== 1 ? { start } : {}) } : { type: 'ul', items })
       continue
     }
     paragraph.push(line)
@@ -67,7 +84,7 @@ function renderBlock(block: Block, key: number) {
     case 'h3': return <h3 key={key}>{inline(block.text)}</h3>
     case 'quote': return <blockquote key={key}><p>{inline(block.text)}</p></blockquote>
     case 'ul': return <ul key={key}>{block.items.map((item, index) => <li key={index}>{inline(item)}</li>)}</ul>
-    case 'ol': return <ol key={key}>{block.items.map((item, index) => <li key={index}>{inline(item)}</li>)}</ol>
+    case 'ol': return <ol key={key} start={block.start}>{block.items.map((item, index) => <li key={index}>{inline(item)}</li>)}</ol>
     case 'hr': return <hr key={key} />
     default: return <p key={key}>{inline(block.text)}</p>
   }
@@ -83,24 +100,28 @@ function safeHref(href: string) {
 }
 
 const inlinePattern = /\*\*(.+?)\*\*|`([^`]+)`|\[([^\]]+)\]\(([^)\s]+)\)|\*([^*\s][^*]*?)\*|_([^_\s][^_]*?)_/g
+/** The same without _underscore_ italics, for PDF text, where underscores are maths or file names. */
+const inlinePatternNoUnderscore = /\*\*(.+?)\*\*|`([^`]+)`|\[([^\]]+)\]\(([^)\s]+)\)|\*([^*\s][^*]*?)\*/g
 
-function inline(text: string): ReactNode {
+/** Bold, italic, code and links inside one block of text. */
+export function inline(text: string, { underscores = true }: { underscores?: boolean } = {}): ReactNode {
+  const options = { underscores }
   const parts: ReactNode[] = []
   let last = 0
   let key = 0
-  for (const match of text.matchAll(inlinePattern)) {
+  for (const match of text.matchAll(underscores ? inlinePattern : inlinePatternNoUnderscore)) {
     const start = match.index ?? 0
     if (start > last) parts.push(text.slice(last, start))
     const [whole, bold, code, linkText, linkHref, italic, underscoreItalic] = match
-    if (bold !== undefined) parts.push(<strong key={key++}>{inline(bold)}</strong>)
+    if (bold !== undefined) parts.push(<strong key={key++}>{inline(bold, options)}</strong>)
     else if (code !== undefined) parts.push(<code key={key++}>{code}</code>)
     else if (linkText !== undefined) {
       const href = safeHref(linkHref)
       const external = href ? /^https?:\/\//i.test(href) : false
       parts.push(href
-        ? <a key={key++} href={href} {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>{inline(linkText)}</a>
+        ? <a key={key++} href={href} {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>{inline(linkText, options)}</a>
         : <Fragment key={key++}>{whole}</Fragment>)
-    } else parts.push(<em key={key++}>{inline(italic ?? underscoreItalic ?? '')}</em>)
+    } else parts.push(<em key={key++}>{inline(italic ?? underscoreItalic ?? '', options)}</em>)
     last = start + whole.length
   }
   if (last < text.length) parts.push(text.slice(last))

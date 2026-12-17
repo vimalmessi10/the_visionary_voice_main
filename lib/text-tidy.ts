@@ -58,26 +58,6 @@ export function leadSummary(text: string, maxWords = 90) {
   return summary || flat.slice(0, 600).trim()
 }
 
-/** A block of a summary article: a section heading or a paragraph. */
-export type SummaryBlock = { type: 'heading' | 'paragraph'; text: string }
-
-/**
- * Summaries are stored as plain text: paragraphs separated by blank lines, and
- * section headings on lines starting with "## ". Older one-paragraph summaries
- * parse as a single paragraph.
- */
-export function parseSummary(summary: string): SummaryBlock[] {
-  return summary.split(/\n\s*\n|\n(?=#{1,3} )/)
-    .map((block) => block.trim())
-    .filter(Boolean)
-    .map((block) => {
-      const heading = block.match(/^#{1,3}\s+(.+)$/)
-      return heading && !heading[1].includes('\n')
-        ? { type: 'heading' as const, text: heading[1].replace(/\*\*/g, '').trim() }
-        : { type: 'paragraph' as const, text: block.replace(/\*\*/g, '').replace(/\s+/g, ' ') }
-    })
-}
-
 const smallWords = new Set(['a', 'an', 'and', 'as', 'at', 'by', 'for', 'in', 'of', 'on', 'or', 'the', 'to', 'with'])
 
 /** "THE FUTURE OF AI" → "The Future of AI": all-caps headings read as shouting in body copy. */

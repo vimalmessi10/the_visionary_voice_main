@@ -6,12 +6,16 @@ import { useRouter } from 'next/navigation'
 import { ArrowLeft, ExternalLink, FileText, Image as ImageIcon } from 'lucide-react'
 import { uploadToStorage } from '@/lib/upload'
 import { FileDropzone } from './file-dropzone'
+import { type FormatKind, FormatToolbar, formatShortcut } from './format-toolbar'
 import { SummaryArticle } from '@/components/magazine/summary-article'
 import { deleteMagazineIssue, discardPageUploads, editMagazineIssue, regenerateIssueSummary } from '@/lib/actions/admin'
 import type { PageImage } from '@/lib/db/schema'
 
-/** Matches the server limit in lib/actions/admin.ts. */
+/** Match the server limits in lib/actions/admin.ts. */
 const MAX_ARTICLE_CHARS = 1_000_000
+const MAX_SUMMARY_CHARS = 20_000
+/** Summaries have one level of section headings, so the smaller heading is left out. */
+const SUMMARY_FORMATS: FormatKind[] = ['h2', 'bold', 'italic', 'link', 'quote', 'ul', 'ol', 'hr']
 
 export type EditableIssue = {
   id: string
@@ -78,6 +82,7 @@ function summarySource(issue: EditableIssue) {
 export function EditIssueForm({ issue, userId }: { issue: EditableIssue; userId: string }) {
   const router = useRouter()
   const formRef = useRef<HTMLFormElement>(null)
+  const summaryRef = useRef<HTMLTextAreaElement>(null)
   const [fields, setFields] = useState<Fields>(() => fieldsOf(issue))
   const [summaryEdited, setSummaryEdited] = useState(false)
   const [removeCover, setRemoveCover] = useState(false)
@@ -92,6 +97,7 @@ export function EditIssueForm({ issue, userId }: { issue: EditableIssue; userId:
   const changed = (Object.keys(original) as (keyof Fields)[]).filter((key) => fields[key] !== original[key])
   const dirty = changed.length > 0 || removeCover || filesChosen
   const set = <K extends keyof Fields>(key: K, value: Fields[K]) => setFields((current) => ({ ...current, [key]: value }))
+  const editSummary = (value: string) => { setSummaryEdited(true); set('summary', value) }
 
   // A summary written in the background replaces the shown one, unless the editor is changing it.
   useEffect(() => {
@@ -351,10 +357,14 @@ export function EditIssueForm({ issue, userId }: { issue: EditableIssue; userId:
               {(issue.fileUrl || issue.articleText.trim()) && <button className="secondary-button" type="button" disabled={busy || pending} onClick={() => void regenerate()}>{pending ? 'Generating…' : issue.summary ? 'Regenerate with AI' : 'Generate with AI'}</button>}
             </div>
             <p className="edit-issue-note">{summarySource(issue)}</p>
-            <label className="admin-field">Summary
-              <textarea className="edit-issue-summary" value={fields.summary} onChange={(event) => { setSummaryEdited(true); set('summary', event.target.value) }} rows={14} maxLength={20_000} placeholder="Opening paragraph, then sections. Put each section heading on its own line starting with “## ”, and leave a blank line between paragraphs." />
-              <small>Plain paragraphs separated by blank lines; lines starting with “## ” become section headings.</small>
-            </label>
+            <div className="admin-field">
+              <div className="summary-field-head">
+                <label htmlFor="issue-summary">Summary</label>
+                <FormatToolbar target={summaryRef} onChange={editSummary} formats={SUMMARY_FORMATS} disabled={busy} />
+              </div>
+              <textarea id="issue-summary" ref={summaryRef} className="edit-issue-summary" value={fields.summary} onChange={(event) => editSummary(event.target.value)} onKeyDown={(event) => formatShortcut(event, editSummary, SUMMARY_FORMATS)} rows={14} maxLength={MAX_SUMMARY_CHARS} placeholder="Opening paragraph, then sections. Use the toolbar for section headings, bold, italic, links, quotes and lists, and leave a blank line between paragraphs." />
+              <small>Formatting: <code>## Heading</code> · <code>**bold**</code> · <code>*italic*</code> · <code>[link](https://…)</code> · <code>&gt; quote</code> · <code>- list</code> · {fields.summary.length.toLocaleString('en-US')} / {MAX_SUMMARY_CHARS.toLocaleString('en-US')} characters</small>
+            </div>
             {fields.summary.trim() && <details className="edit-issue-preview">
               <summary>Preview as readers see it</summary>
               <div className="summary-preview"><SummaryArticle summary={fields.summary} headingLevel={3} /></div>

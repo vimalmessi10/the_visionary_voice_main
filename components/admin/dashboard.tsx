@@ -16,6 +16,7 @@ import { useRouter } from "next/navigation";
 import { FileText, Image as ImageIcon } from "lucide-react";
 import { uploadToStorage } from "@/lib/upload";
 import { FileDropzone } from "./file-dropzone";
+import { FormatToolbar, formatShortcut } from "./format-toolbar";
 import { SummaryPreview } from "@/components/magazine/summary-preview";
 import { authClient } from "@/lib/auth-client";
 import { deleteGuestArticle, getGuestArticleForAdmin, setGuestArticlePublished } from "@/lib/actions/guest-articles";
@@ -1055,6 +1056,11 @@ function UploadIssueForm({
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const [uploadStage, setUploadStage] = useState("Uploading magazine files…");
   const [parseStatus, setParseStatus] = useState("");
+  const pastedTextRef = useRef<HTMLTextAreaElement>(null);
+  // The pasted-text box is uncontrolled: formatting writes straight into it.
+  const setPastedText = (value: string) => {
+    if (pastedTextRef.current) pastedTextRef.current.value = value;
+  };
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -1333,19 +1339,25 @@ function UploadIssueForm({
           hint=".txt file up to 500 KB"
           className="wide"
         />
-        <label className="admin-field wide">
-          Or paste article text
+        <div className="admin-field wide">
+          <div className="summary-field-head">
+            <label htmlFor="upload-article-text">Or paste article text</label>
+            <FormatToolbar target={pastedTextRef} onChange={setPastedText} disabled={busy} />
+          </div>
           <textarea
+            id="upload-article-text"
+            ref={pastedTextRef}
             name="articleText"
             rows={10}
             maxLength={120000}
-            placeholder="Paste the article text here. Use a blank line between paragraphs. Lines starting with # become section headings."
+            onKeyDown={(event) => formatShortcut(event, setPastedText)}
+            placeholder="Paste the article text here. Use a blank line between paragraphs, and the toolbar for headings, bold, italic, links, quotes and lists."
           />
           <small>
             Up to 120,000 characters. Text files take priority if both are
-            provided.
+            provided. Formatting: <code>## Heading</code> · <code>**bold**</code> · <code>*italic*</code> · <code>[link](https://…)</code> · <code>&gt; quote</code> · <code>- list</code>
           </small>
-        </label>
+        </div>
       </div>
       {message && (
         <p className="form-message" role="status">
@@ -1412,6 +1424,7 @@ function IssueManager({
   runAction: (action: () => Promise<unknown>, success: string) => void;
 }) {
   const [articleText, setArticleText] = useState(issue.articleText ?? "");
+  const articleTextRef = useRef<HTMLTextAreaElement>(null);
   const [parseStatus, setParseStatus] = useState("");
   const [parsing, setParsing] = useState(false);
   const pdfUrl = issue.fileUrl
@@ -1667,20 +1680,27 @@ function IssueManager({
         <summary>
           {articleText.trim() ? "Edit article text" : "Add article text"}
         </summary>
-        <label className="admin-field">
-          Article text
+        <div className="admin-field">
+          <div className="summary-field-head">
+            <label htmlFor={`article-text-${issue.id}`}>Article text</label>
+            <FormatToolbar target={articleTextRef} onChange={setArticleText} />
+          </div>
           <textarea
+            id={`article-text-${issue.id}`}
+            ref={articleTextRef}
             value={articleText}
             onChange={(event) => setArticleText(event.target.value)}
+            onKeyDown={(event) => formatShortcut(event, setArticleText)}
             rows={10}
             maxLength={MAX_ARTICLE_CHARS}
-            placeholder="Paste the article text here. Use a blank line between paragraphs; lines starting with # become section headings."
+            placeholder="Paste the article text here. Use a blank line between paragraphs, and the toolbar for headings, bold, italic, links, quotes and lists."
           />
           <small>
+            Formatting: <code>## Heading</code> · <code>**bold**</code> · <code>*italic*</code> · <code>[link](https://…)</code> · <code>&gt; quote</code> · <code>- list</code> ·{" "}
             {articleText.length.toLocaleString("en-US")} /{" "}
             {MAX_ARTICLE_CHARS.toLocaleString("en-US")} characters
           </small>
-        </label>
+        </div>
         <button
           className="secondary-button"
           type="button"

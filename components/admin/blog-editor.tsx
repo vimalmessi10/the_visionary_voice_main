@@ -1,12 +1,13 @@
 'use client'
 
-import { type ChangeEvent, type KeyboardEvent, type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
+import { type ChangeEvent, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ArrowLeft, Bold, ExternalLink, Heading2, Heading3, Image as ImageIcon, Italic, Link2, List, ListOrdered, Minus, Quote, Upload, X } from 'lucide-react'
+import { ArrowLeft, ExternalLink, Image as ImageIcon, Upload, X } from 'lucide-react'
 import { BlogContent, plainText, readingMinutes } from '@/components/blog/blog-content'
 import { deleteBlogPost, saveBlogPost } from '@/lib/actions/blog'
 import { uploadToStorage } from '@/lib/upload'
+import { FormatToolbar, formatShortcut } from './format-toolbar'
 
 export type EditableBlogPost = {
   id: string
@@ -93,62 +94,6 @@ export function BlogEditor({ post, isNew, categories, onSaved }: {
     if (post.coverUrl) setRemoveCover(true)
   }
 
-  /** Wrap the selection in Markdown (bold, italic, link) or prefix the selected lines (headings, lists, quotes). */
-  function format(kind: 'h2' | 'h3' | 'bold' | 'italic' | 'quote' | 'ul' | 'ol' | 'link' | 'hr') {
-    const area = editor.current
-    if (!area) return
-    const { selectionStart: start, selectionEnd: end, value } = area
-    const selected = value.slice(start, end)
-    let before = value.slice(0, start)
-    let after = value.slice(end)
-    let insert = selected
-    let cursorStart = start
-    let cursorEnd = end
-
-    if (kind === 'bold' || kind === 'italic') {
-      const mark = kind === 'bold' ? '**' : '*'
-      const text = selected || (kind === 'bold' ? 'bold text' : 'italic text')
-      insert = `${mark}${text}${mark}`
-      cursorStart = start + mark.length
-      cursorEnd = cursorStart + text.length
-    } else if (kind === 'link') {
-      const text = selected || 'link text'
-      insert = `[${text}](https://)`
-      cursorStart = start + text.length + 3
-      cursorEnd = cursorStart + 8
-    } else if (kind === 'hr') {
-      insert = `${before && !before.endsWith('\n\n') ? (before.endsWith('\n') ? '\n' : '\n\n') : ''}---\n\n`
-      cursorStart = cursorEnd = start + insert.length
-    } else {
-      // Line formats apply to every selected line, starting from the beginning of the first one.
-      const lineStart = value.lastIndexOf('\n', start - 1) + 1
-      before = value.slice(0, lineStart)
-      const block = value.slice(lineStart, end) || ''
-      const lines = block.split('\n')
-      const prefix = (index: number) => kind === 'h2' ? '## ' : kind === 'h3' ? '### ' : kind === 'quote' ? '> ' : kind === 'ul' ? '- ' : `${index + 1}. `
-      insert = lines.map((line, index) => `${prefix(index)}${line.replace(/^(#{1,3}\s+|>\s?|[-*•]\s+|\d+[.)]\s+)/, '')}`).join('\n')
-      if (!block) insert = prefix(0) + (kind === 'h2' || kind === 'h3' ? 'Heading' : '')
-      cursorStart = lineStart + prefix(0).length
-      cursorEnd = lineStart + insert.length
-      after = value.slice(end)
-    }
-
-    const next = before + insert + after
-    set('content', next)
-    requestAnimationFrame(() => {
-      area.focus()
-      area.setSelectionRange(cursorStart, cursorEnd)
-    })
-  }
-
-  function onEditorKey(event: KeyboardEvent<HTMLTextAreaElement>) {
-    if (!(event.ctrlKey || event.metaKey)) return
-    const key = event.key.toLowerCase()
-    if (key === 'b') { event.preventDefault(); format('bold') }
-    else if (key === 'i') { event.preventDefault(); format('italic') }
-    else if (key === 'k') { event.preventDefault(); format('link') }
-  }
-
   async function save(published: boolean) {
     if (!fields.title.trim()) return setMessage({ tone: 'error', text: 'Give the post a title before saving.' })
     if (published && !fields.content.trim()) return setMessage({ tone: 'error', text: 'Write the post before publishing it.' })
@@ -194,18 +139,6 @@ export function BlogEditor({ post, isNew, categories, onSaved }: {
     }
   }
 
-  const tools: Array<{ kind: Parameters<typeof format>[0]; label: string; icon: ReactNode }> = [
-    { kind: 'h2', label: 'Section heading', icon: <Heading2 /> },
-    { kind: 'h3', label: 'Smaller heading', icon: <Heading3 /> },
-    { kind: 'bold', label: 'Bold (Ctrl+B)', icon: <Bold /> },
-    { kind: 'italic', label: 'Italic (Ctrl+I)', icon: <Italic /> },
-    { kind: 'link', label: 'Link (Ctrl+K)', icon: <Link2 /> },
-    { kind: 'quote', label: 'Quote', icon: <Quote /> },
-    { kind: 'ul', label: 'Bulleted list', icon: <List /> },
-    { kind: 'ol', label: 'Numbered list', icon: <ListOrdered /> },
-    { kind: 'hr', label: 'Divider', icon: <Minus /> },
-  ]
-
   const form = <form className={embedded ? 'edit-issue blog-editor is-embedded' : 'container admin-content edit-issue blog-editor'} onSubmit={(event) => { event.preventDefault(); void save(post.published) }}>
       {!embedded && <div className="edit-issue-heading">
         <div>
@@ -232,13 +165,11 @@ export function BlogEditor({ post, isNew, categories, onSaved }: {
                 <button type="button" role="tab" aria-selected={view === 'write'} className={view === 'write' ? 'is-active' : ''} onClick={() => setView('write')}>Write</button>
                 <button type="button" role="tab" aria-selected={view === 'preview'} className={view === 'preview' ? 'is-active' : ''} onClick={() => setView('preview')}>Preview</button>
               </div>
-              {view === 'write' && <div className="blog-toolbar" role="toolbar" aria-label="Formatting">
-                {tools.map((tool) => <button key={tool.kind} type="button" title={tool.label} aria-label={tool.label} onClick={() => format(tool.kind)}>{tool.icon}</button>)}
-              </div>}
+              {view === 'write' && <FormatToolbar target={editor} onChange={(value) => set('content', value)} />}
             </div>
             {view === 'write'
               ? <>
-                <textarea ref={editor} className="blog-textarea" value={fields.content} onChange={(event) => set('content', event.target.value)} onKeyDown={onEditorKey} rows={22} maxLength={200_000} aria-label="Post" placeholder={'Start writing…\n\nLeave a blank line between paragraphs. Use the toolbar for headings, bold, links, quotes and lists.'} />
+                <textarea ref={editor} className="blog-textarea" value={fields.content} onChange={(event) => set('content', event.target.value)} onKeyDown={(event) => formatShortcut(event, (value) => set('content', value))} rows={22} maxLength={200_000} aria-label="Post" placeholder={'Start writing…\n\nLeave a blank line between paragraphs. Use the toolbar for headings, bold, links, quotes and lists.'} />
                 <p className="edit-issue-hint">Formatting: <code>## Heading</code> · <code>**bold**</code> · <code>*italic*</code> · <code>[link](https://…)</code> · <code>&gt; quote</code> · <code>- list</code></p>
               </>
               : <div className="blog-preview">
