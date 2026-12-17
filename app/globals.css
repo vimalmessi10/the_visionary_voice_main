@@ -134,7 +134,7 @@ img { display: block; max-width: 100%; }
 .about-band h2 { margin: 12px 0 0; font-size: 50px; line-height: 1.06; }
 .newsletter { background: var(--inverse); color: var(--paper); }
 .newsletter-inner { padding-block: 48px 28px; }
-.newsletter-top { display: grid; grid-template-columns: 1fr minmax(350px, .85fr); gap: 60px; align-items: end; }
+.newsletter-top { display: grid; grid-template-columns: .9fr 1.1fr; gap: 64px; align-items: end; }
 .newsletter h2 { margin: 12px 0 8px; font-size: 42px; line-height: 1.1; }
 .newsletter-copy { margin: 0; color: var(--inverse-copy); font-size: 13px; line-height: 1.6; }
 .newsletter-form { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: end; }
@@ -148,6 +148,9 @@ img { display: block; max-width: 100%; }
 .newsletter-confirmation { grid-column: 1 / -1; margin: 0; color: #f8f7f3; font-size: 13px; }
 .footer-bottom { display: flex; justify-content: space-between; align-items: center; gap: 24px; margin-top: 32px; border-top: 1px solid var(--inverse-rule); padding-top: 26px; }
 .footer-bottom .wordmark-title { color: var(--accent); }
+.footer-bottom nav a { color: var(--paper); transition: color .18s ease; }
+.footer-social-link { color: var(--inverse-copy); transition: color .18s ease; }
+.footer-bottom nav a:hover, .footer-social-link:hover { color: var(--accent); }
 .footer-links, .footer-legal { display: flex; flex-wrap: wrap; gap: 28px; color: var(--paper); font-size: 12px; }
 .footer-legal { justify-content: space-between; margin-top: 22px; color: var(--inverse-copy); font-size: 10px; }
 
