@@ -4,6 +4,7 @@ import { NavigationProgress } from '@/components/navigation-progress'
 import './globals.css'
 
 export const metadata: Metadata = {
+  metadataBase: new URL(process.env.SITE_URL?.trim() || 'https://www.thevisionaryvoice.com'),
   title: 'The Visionary Voice | Ideas. Leadership. Impact.',
   description: 'Fresh perspectives on business, through the leaders and organizations shaping it.',
   applicationName: 'The Visionary Voice',
@@ -15,8 +16,12 @@ export const metadata: Metadata = {
   },
   robots: { index: true, follow: true },
   icons: {
-    icon: { url: '/favicon-96x96.png', sizes: '96x96', type: 'image/png' },
-    apple: '/favicon-96x96.png',
+    icon: [
+      { url: '/favicon.ico', sizes: '48x48' },
+      { url: '/favicon-96x96.png', sizes: '96x96', type: 'image/png' },
+    ],
+    shortcut: '/favicon.ico',
+    apple: '/apple-icon.png',
   },
 }
 
