@@ -15,6 +15,9 @@ export const metadata: Metadata = {
     description: 'Global business perspectives on leadership, innovation and the people shaping industries.',
   },
   robots: { index: true, follow: true },
+  verification: {
+    google: '<meta name="google-site-verification" content="OTOicyECCUZmeTlsTu_4qHIlg_ShG29hopnBUkc3BHY" />',
+  },
   icons: {
     icon: [
       { url: '/favicon.ico', sizes: '48x48' },
