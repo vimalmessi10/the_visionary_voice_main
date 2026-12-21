@@ -16,7 +16,7 @@ export const metadata: Metadata = {
   },
   robots: { index: true, follow: true },
   verification: {
-    google: '<meta name="google-site-verification" content="OTOicyECCUZmeTlsTu_4qHIlg_ShG29hopnBUkc3BHY" />',
+    google: 'OTOicyECCUZmeTlsTu_4qHIlg_ShG29hopnBUkc3BHY',
   },
   icons: {
     icon: [
